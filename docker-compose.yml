@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: resolveai-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resolveai}
+      POSTGRES_USER: ${POSTGRES_USER:-resolveai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resolveai_dev_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-resolveai} -d ${POSTGRES_DB:-resolveai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: resolveai-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  ai-service:
+    build:
+      context: ./ai-service
+    container_name: resolveai-ai-service
+    restart: unless-stopped
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-resolveai}:${POSTGRES_PASSWORD:-resolveai_dev_password}@postgres:5432/${POSTGRES_DB:-resolveai}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-resolveai-internal-secret-change-in-prod}
+      KNOWLEDGE_BASE_DIR: /app/docs/knowledge-base
+    volumes:
+      - ./docs/knowledge-base:/app/docs/knowledge-base:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  core-service:
+    build:
+      context: ./core-service
+    container_name: resolveai-core-service
+    restart: unless-stopped
+    ports:
+      - "${CORE_SERVICE_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-resolveai}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-resolveai}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-resolveai_dev_password}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      AI_SERVICE_BASE_URL: http://ai-service:8000
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-resolveai-internal-secret-change-in-prod}
+      JWT_SECRET: ${JWT_SECRET:-resolveai-local-dev-jwt-secret-change-in-prod}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+volumes:
+  pgdata:
+  redisdata:

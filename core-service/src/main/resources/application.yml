@@ -1,0 +1,42 @@
+server:
+  port: ${CORE_SERVICE_PORT:8080}
+
+spring:
+  application:
+    name: resolveai-core-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/resolveai}
+    username: ${SPRING_DATASOURCE_USERNAME:resolveai}
+    password: ${SPRING_DATASOURCE_PASSWORD:resolveai_dev_password}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: when_authorized
+
+resolveai:
+  ai-service:
+    base-url: ${AI_SERVICE_BASE_URL:${AI_SERVICE_URL:http://localhost:8000}}
+    internal-secret: ${INTERNAL_SERVICE_SECRET:resolveai-internal-secret-change-in-prod}
+  jwt:
+    secret: ${JWT_SECRET:resolveai-local-dev-jwt-secret-change-in-prod}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
