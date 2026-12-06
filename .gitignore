@@ -17,3 +17,13 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+.env
+.env.local
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+.vite/
+.DS_Store
